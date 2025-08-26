@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="mapper.AdminOrderMapper">
+
+  <!-- 주문 + 대표도서 + 회원 이름 -->
+  <resultMap id="OrderUserBookMap" type="model.OrderUserBookDTO">
+    <result property="orderId"     column="order_id"/>
+    <result property="userName"    column="user_name"/>
+    <result property="bookTitle"   column="book_title"/>
+    <result property="quantity"    column="quantity"/>
+    <result property="totalAmount" column="total_amount"/>
+    <result property="orderDate"   column="order_date"/>
+    <result property="status"      column="status"/>
+  </resultMap>
+
+  <!-- 최근 N일 주문 (status 필터 optional) -->
+  <select id="getRecentOrders" resultMap="OrderUserBookMap">
+    SELECT *
+    FROM (
+      SELECT
+        o.order_id,
+        u.name AS user_name,
+        b.title ||
+          CASE WHEN x.item_count > 1 
+               THEN ' 외 ' || (x.item_count-1) || '권' ELSE '' END AS book_title,
+        oi.quantity,
+        o.total_amount,
+        o.order_date,
+        o.status
+      FROM orders o
+      JOIN users u ON u.user_id = o.user_id
+      JOIN (
+        SELECT order_id, MIN(order_item_id) AS rep_item_id, COUNT(*) AS item_count
+        FROM order_items
+        GROUP BY order_id
+      ) x ON x.order_id = o.order_id
+      JOIN order_items oi ON oi.order_item_id = x.rep_item_id
+      JOIN books b ON b.book_id = oi.book_id
+      WHERE o.order_date >= TRUNC(SYSDATE) - #{days}
+        <if test="status != null and status != ''">
+          AND o.status = #{status}
+        </if>
+      ORDER BY o.order_date DESC
+    )
+    WHERE ROWNUM &lt;= #{max}
+  </select>
+
+  <!-- 오늘 유효 주문 수 (PENDING, EXPIRED 제외) -->
+  <select id="countTodayValidOrders" resultType="int">
+    SELECT COUNT(*)
+    FROM orders
+    WHERE order_date >= TRUNC(SYSDATE)
+      AND order_date &lt; TRUNC(SYSDATE) + 1
+      AND status NOT IN ('PENDING','EXPIRED')
+  </select>
+
+  <!-- 오늘 매출 합계 (PAID/SHIPPED/DELIVERED만 포함) -->
+  <select id="sumTodayPaidAmount" resultType="java.math.BigDecimal">
+    SELECT NVL(SUM(total_amount), 0)
+    FROM orders
+    WHERE status IN ('PAID','SHIPPED','DELIVERED')
+      AND order_date >= TRUNC(SYSDATE)
+      AND order_date &lt; TRUNC(SYSDATE) + 1
+  </select>
+
+  <!-- 오늘 취소/환불 수 -->
+  <select id="countTodayCancels" resultType="int">
+    SELECT COUNT(*)
+    FROM orders
+    WHERE status = 'CANCELLED'
+      AND order_date >= TRUNC(SYSDATE)
+      AND order_date &lt; TRUNC(SYSDATE) + 1
+  </select>
+
+  <!-- 오늘 신규 회원 수 -->
+  <select id="countTodayNewUsers" resultType="int">
+    SELECT COUNT(*)
+    FROM users
+    WHERE created_at >= TRUNC(SYSDATE)
+      AND created_at &lt; TRUNC(SYSDATE) + 1
+  </select>
+
+  <!-- 오늘 상태별 주문 수 (분포용) -->
+  <select id="countTodayOrdersGrouped" resultType="dto.StatusCount">
+    SELECT status AS status,
+           COUNT(*) AS count
+    FROM orders
+    WHERE order_date >= TRUNC(SYSDATE)
+      AND order_date &lt; TRUNC(SYSDATE) + 1
+    GROUP BY status
+    ORDER BY status
+  </select>
+
+  <!-- 특정 상태의 오늘 주문 수 -->
+  <select id="countTodayOrdersByStatus" parameterType="string" resultType="int">
+    SELECT COUNT(*)
+    FROM orders
+    WHERE status = #{status}
+      AND order_date >= TRUNC(SYSDATE)
+      AND order_date &lt; TRUNC(SYSDATE) + 1
+  </select>
+
+  <!-- 어제 대비 오늘의 판매율 -->
+  <select id="selectTodayYesterdaySummary" resultType="map">
+    WITH agg AS (
+      SELECT
+        SUM(CASE WHEN TRUNC(order_date) = TRUNC(SYSDATE)     THEN 1 ELSE 0 END) AS today_orders,
+        SUM(CASE WHEN TRUNC(order_date) = TRUNC(SYSDATE) - 1 THEN 1 ELSE 0 END) AS yday_orders,
+        SUM(CASE WHEN TRUNC(order_date) = TRUNC(SYSDATE)     THEN total_amount ELSE 0 END) AS today_revenue,
+        SUM(CASE WHEN TRUNC(order_date) = TRUNC(SYSDATE) - 1 THEN total_amount ELSE 0 END) AS yday_revenue
+      FROM orders
+      WHERE status IN ('PAID','SHIPPED','DELIVERED')
+        AND order_date >= TRUNC(SYSDATE) - 1
+    )
+    SELECT
+      today_orders,
+      yday_orders,
+      (today_orders - yday_orders) AS orders_diff,
+      CASE WHEN yday_orders > 0 THEN ROUND((today_orders - yday_orders) * 100.0 / yday_orders, 1) END AS orders_diff_pct,
+      today_revenue,
+      yday_revenue,
+      (today_revenue - yday_revenue) AS revenue_diff,
+      CASE WHEN yday_revenue > 0 THEN ROUND((today_revenue - yday_revenue) * 100.0 / yday_revenue, 1) END AS revenue_diff_pct
+    FROM agg
+  </select>
+
+  <!-- 사용자 주문내역 확인 -->
+  <select id="getOrdersWithUsers" resultMap="OrderUserBookMap">
+    SELECT
+      o.order_id,
+      u.name AS user_name,
+      b.title ||
+        CASE WHEN x.item_count > 1
+             THEN ' 외 ' || (x.item_count-1) || '권'
+             ELSE '' END AS book_title,
+      oi.quantity,
+      o.total_amount,
+      o.order_date,
+      o.status
+    FROM orders o
+    JOIN users u ON o.user_id = u.user_id
+    JOIN (
+          SELECT order_id, MIN(order_item_id) AS rep_item_id, COUNT(*) AS item_count
+          FROM order_items
+          GROUP BY order_id
+    ) x ON o.order_id = x.order_id
+    JOIN order_items oi ON oi.order_item_id = x.rep_item_id
+    JOIN books b ON b.book_id = oi.book_id
+    ORDER BY o.order_date DESC
+  </select>
+
+	<!-- ===== 자동 만료 / 자동 출고 ===== -->
+
+  <!-- PENDING -> EXPIRED : #{hours} 시간이 지난 건 -->
+  <update id="expireOldPendings">
+    UPDATE orders
+       SET status     = 'EXPIRED',
+           expired_at = SYSDATE
+     WHERE status     = 'PENDING'
+       AND paid_at    IS NULL
+       AND order_date &lt; SYSDATE - ( #{hours} / 24 )
+  </update>
+
+  <!-- 자동 출고 대상: PAID, 미출고, paid_at 기준 #{minHours}h 경과 -->
+  <select id="findPaidOrdersToAutoShip" resultType="long">
+    SELECT order_id
+      FROM orders
+     WHERE status = 'PAID'
+       AND shipped_at IS NULL
+       AND paid_at IS NOT NULL
+       AND (SYSDATE - paid_at) * 24 &gt;= #{minHours}
+     ORDER BY paid_at ASC
+  </select>
+
+  <!-- 건별 자동 출고: 송장번호 = AUTO-YYYYMMDD-####, 택배사=파라미터 -->
+  <update id="markAsShippedAuto">
+    UPDATE orders
+       SET status      = 'SHIPPED',
+           shipped_at  = SYSDATE,
+           courier     = #{courier},
+           tracking_no = 'AUTO-' || TO_CHAR(SYSDATE,'YYYYMMDD')
+                         || '-' || LPAD(seq_awb.NEXTVAL, 4, '0')
+     WHERE order_id    = #{orderId}
+       AND status      = 'PAID'
+       AND shipped_at  IS NULL
+  </update>
+
+  <!-- 수동 송장 등록/수정:
+       - PAID  -> SHIPPED + shipped_at 세팅
+       - SHIPPED(이미 출고) -> 송장/택배사만 교체, shipped_at 유지 -->
+ <update id="upsertManualShipment">
+  UPDATE orders
+     SET status      = CASE WHEN status = 'PAID' THEN 'SHIPPED' ELSE status END,
+         shipped_at  = CASE WHEN status = 'PAID' AND shipped_at IS NULL THEN SYSDATE ELSE shipped_at END,
+         courier     = NVL(#{courier}, courier),       -- null이면 기존값 유지
+         tracking_no = NVL(#{trackingNo}, tracking_no) -- null이면 기존값 유지
+   WHERE order_id    = #{orderId}
+     AND status IN ('PAID','SHIPPED')
+</update>
+	
+</mapper>

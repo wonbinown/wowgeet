@@ -38,6 +38,8 @@
 
 <security:intercept-url pattern="/order/**" access="hasRole('CUSTOMER')"/>
 <security:intercept-url pattern="/mypage/**" access="hasRole('CUSTOMER')"/>
+  <!-- 관리자 전용 -->
+<security:intercept-url pattern="/bookstore/admin/**" access="hasRole('ADMIN')"/>
 
   <!-- 로그인 설정 -->
   <security:form-login

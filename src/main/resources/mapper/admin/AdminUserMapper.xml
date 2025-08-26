@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="mapper.AdminUserMapper">
+
+  <!-- 최근 N일 신규 가입자 수 -->
+  <select id="countNewUsers" resultType="int" parameterType="int">
+    SELECT COUNT(*) 
+    FROM users u
+    WHERE u.created_at >= SYSDATE - #{days}
+  </select>
+
+  <!-- 최근 가입자 목록 (아이디, 이메일, 첫 주문 여부) -->
+  <select id="selectRecentUsers" resultType="model.RecentUserDTO">
+    SELECT
+      u.login_id   AS loginId,
+      u.email      AS email,
+      CASE 
+        WHEN EXISTS (
+          SELECT 1 FROM orders o WHERE o.user_id = u.user_id
+        ) THEN 'Y'
+        ELSE 'N'
+      END AS firstOrderYn
+    FROM users u
+    ORDER BY u.user_id DESC
+    FETCH FIRST #{limit} ROWS ONLY
+  </select>
+
+</mapper>

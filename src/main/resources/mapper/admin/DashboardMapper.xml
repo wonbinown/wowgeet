@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="mapper.DashboardMapper">
+
+  <!-- 최근 N일 매출 추이 (Oracle 버전) -->
+  <select id="selectRevenueLastNDays" resultType="dto.DayAmount">
+    <![CDATA[
+      SELECT 
+        TO_CHAR(d, 'YYYY-MM-DD') AS day,
+        NVL(SUM(o.total_amount),0) AS amount
+      FROM (
+        SELECT TRUNC(SYSDATE) - LEVEL + 1 AS d
+        FROM dual
+        CONNECT BY LEVEL <= #{days}
+      ) d
+      LEFT JOIN orders o
+        ON TRUNC(o.order_date) = d.d
+       AND o.status IN ('PAID','SHIPPED','DELIVERED')
+      GROUP BY d
+      ORDER BY d
+    ]]>
+  </select>
+
+  <!-- 품절 임박 + 최근 N일 판매 -->
+  <select id="selectLowStock" resultType="dto.LowStockRow">
+    <![CDATA[
+      SELECT 
+        b.book_id    AS bookId,
+        b.title      AS title,
+        b.stock      AS stockQty,
+        NVL(SUM(oi.quantity), 0) AS sold7d,
+        CASE 
+          WHEN NVL(SUM(oi.quantity),0) = 0 THEN NULL
+          ELSE ROUND(b.stock / (NVL(SUM(oi.quantity),0) / #{days}), 1)
+        END AS etaDays
+      FROM books b
+      LEFT JOIN order_items oi ON oi.book_id = b.book_id
+      LEFT JOIN orders o 
+             ON o.order_id = oi.order_id
+            AND o.status IN ('PAID','SHIPPED','DELIVERED')
+            AND o.order_date >= TRUNC(SYSDATE) - (#{days}-1)
+      GROUP BY b.book_id, b.title, b.stock
+      HAVING b.stock <= #{threshold}
+      ORDER BY etaDays NULLS LAST, sold7d DESC
+      FETCH FIRST 100 ROWS ONLY
+    ]]>
+  </select>
+
+<!-- 알림: 결제 24h 경과 미출고 -->
+<select id="countPaidUnshippedOverHours" resultType="int">
+  <![CDATA[
+    SELECT COUNT(*)
+    FROM orders o
+    WHERE o.status = 'PAID'
+      AND o.shipped_at IS NULL
+      AND (SYSDATE - o.order_date) * 24 >= #{hours}
+  ]]>
+</select>
+
+
+  <!-- 알림: 임계 이하 재고 개수 -->
+  <select id="countLowStock" resultType="int">
+    <![CDATA[
+      SELECT COUNT(*)
+      FROM books b
+      WHERE b.stock <= #{threshold}
+    ]]>
+  </select>
+
+  <!-- 알림: 최근 N시간 신규 가입 수 -->
+  <select id="countNewUsersLastHours" resultType="int">
+    <![CDATA[
+      SELECT COUNT(*)
+      FROM users u
+      WHERE u.created_at >= (SYSDATE - (#{hours}/24))
+    ]]>
+  </select>
+
+</mapper>

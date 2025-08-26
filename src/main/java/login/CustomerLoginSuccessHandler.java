@@ -1,12 +1,14 @@
 package login;
 
 import java.io.IOException;
+import java.util.Collection;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
 import mapper.UserMapper;
@@ -20,18 +22,32 @@ public class CustomerLoginSuccessHandler implements AuthenticationSuccessHandler
     @Override
     public void onAuthenticationSuccess(HttpServletRequest req, HttpServletResponse res, Authentication auth)
             throws IOException {
-        // 로그인한 사용자 이름으로 DB에서 회원 정보 조회
+
+        // 로그인한 사용자 이름
         String loginId = auth.getName();
         User user = usermapper.findByUsername(loginId);
 
-        // 세션에 사용자 정보 저장
+        // 세션 저장
         req.getSession().setAttribute("loginId", loginId);
         req.getSession().setAttribute("loginName", user.getName());
 
-        // 로그인 성공 후 메인 페이지로 이동
-        res.sendRedirect(req.getContextPath() + "/welcome");
+        // 기본 redirect는 일반 사용자 페이지
+        String redirectUrl = req.getContextPath() + "/welcome";
 
-        // 디버깅용 출력
-        System.out.println("[로그인 성공] 사용자 ID: " + loginId + ", 이름: " + user.getName());
+        // 권한 체크
+        Collection<? extends GrantedAuthority> authorities = auth.getAuthorities();
+        for (GrantedAuthority authority : authorities) {
+            if ("ROLE_ADMIN".equals(authority.getAuthority())) {
+                redirectUrl = req.getContextPath() + "/bookstore/admin/dashboard";
+                break;
+            }
+        }
+
+        // 리다이렉트 실행
+        res.sendRedirect(redirectUrl);
+
+        System.out.println("[로그인 성공] 사용자 ID: " + loginId + 
+                           ", 이름: " + user.getName() +
+                           ", redirect: " + redirectUrl);
     }
 }

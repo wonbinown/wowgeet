@@ -191,7 +191,7 @@ h2.card-title{margin:0 0 14px;font-size:22px;font-weight:800}
     <div class="container">
       <div class="pagehead">
         <h1>마이페이지</h1>
-        <p class="hint"><strong><c:out value="${user.name}"/></strong>님, 주문·관심·정보를 한곳에서 관리하세요.</p>
+        <p class="hint"><strong><c:out value="${member.name}"/></strong>님, 주문·관심·정보를 한곳에서 관리하세요.</p>
       </div>
 
       <c:choose>

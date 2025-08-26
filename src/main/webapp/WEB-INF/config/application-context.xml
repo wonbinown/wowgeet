@@ -21,7 +21,7 @@
   <!-- SqlSessionFactory 설정 -->
   <bean id="sqlSessionFactory" class="org.mybatis.spring.SqlSessionFactoryBean">
     <property name="dataSource" ref="dataSource"/>
-    <property name="mapperLocations" value="classpath:mapper/*.xml"/>
+    <property name="mapperLocations" value="classpath*:mapper/**/*.xml"/>
     <property name="configLocation" value="classpath:mybatis-config.xml"/>
   </bean>
 
@@ -29,7 +29,7 @@
   <bean class="org.mybatis.spring.mapper.MapperScannerConfigurer">
     <property name="basePackage" value="mapper"/>
   </bean>
- <context:component-scan base-package="service,controller,mapper,model"/>
+ <context:component-scan base-package="service,controller,mapper,model,scheduler"/>
 	
     <task:annotation-driven/>
 </beans>
