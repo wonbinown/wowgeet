@@ -35,11 +35,11 @@
 <!-- (선택) 카트 조회 전체 GET 허용, 변경 POST는 보호 -->
 <security:intercept-url pattern="/bookstore/cart/**" method="GET"  access="permitAll"/>
 <security:intercept-url pattern="/bookstore/cart/**" method="POST" access="isAuthenticated()"/>
-
+<security:intercept-url pattern="/reviews/add" access="hasRole('CUSTOMER')"/>
 <security:intercept-url pattern="/order/**" access="hasRole('CUSTOMER')"/>
 <security:intercept-url pattern="/mypage/**" access="hasRole('CUSTOMER')"/>
   <!-- 관리자 전용 -->
-<security:intercept-url pattern="/bookstore/admin/**" access="hasRole('ADMIN')"/>
+<security:intercept-url pattern="/reviews/add" access="hasAnyRole('CUSTOMER','ADMIN')"/>
 
   <!-- 로그인 설정 -->
   <security:form-login

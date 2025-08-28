@@ -77,6 +77,24 @@
                value="${member.hp}" inputmode="tel" autocomplete="tel"
                placeholder="010-1234-5678" pattern="^0\\d{1,2}-?\\d{3,4}-?\\d{4}$">
         <div class="hint">하이픈은 자동으로 제거되어 저장됩니다.</div>
+        <div class="fld">
+  <label for="gender">성별</label>
+  <select id="gender" name="gender" class="input">
+    <option value="M" ${member.gender == 'M' ? 'selected' : ''}>남자</option>
+    <option value="F" ${member.gender == 'F' ? 'selected' : ''}>여자</option>
+  </select>
+</div>
+
+<div class="fld">
+  <label for="age">나이</label>
+  <input id="age" class="input" type="number" name="age"
+         value="${member.age}" min="0" max="120" placeholder="나이를 입력하세요">
+	<c:if test="${not empty errorMsg}">
+  <div class="error">${errorMsg}</div>
+</c:if>
+	
+</div>
+        
       </div>
 
       <div class="btnrow">

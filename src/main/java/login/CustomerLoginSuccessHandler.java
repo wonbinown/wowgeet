@@ -30,6 +30,8 @@ public class CustomerLoginSuccessHandler implements AuthenticationSuccessHandler
         // 세션 저장
         req.getSession().setAttribute("loginId", loginId);
         req.getSession().setAttribute("loginName", user.getName());
+        
+        req.getSession().setAttribute("loginUser", user);
 
         // 기본 redirect는 일반 사용자 페이지
         String redirectUrl = req.getContextPath() + "/welcome";

@@ -16,7 +16,8 @@ public interface UserMapper {
     Long findUserIdByLoginId(@Param("loginId") String loginId);
     User findByUserId(@Param("userId") Long userId);
     int updatePassword(@Param("userId") Long userId, @Param("password") String password);
-    int updateUser(User user);
+    int updateProfile(User user);
     String findPasswordHashByUserId(@Param("userId") Long userId);     // 비번 해시만
+    User findByLoginId(String loginId);
 }
  

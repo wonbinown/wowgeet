@@ -170,8 +170,7 @@ h2.card-title{margin:0 0 14px;font-size:22px;font-weight:800}
     <nav>
       <a class="item" href="${pageContext.request.contextPath}/bookstore/mypage/orders" title="주문 현황"><span class="ico">🧾</span><span class="label">주문 현황</span></a>
       <a class="item" href="${pageContext.request.contextPath}/bookstore/mypage/purchases" title="구매한 책"><span class="ico">📚</span><span class="label">구매한 책</span></a>
-      <a class="item" href="${pageContext.request.contextPath}/bookstore/mypage/orderDetail" title="주문 상세 내역"><span class="ico">🗂️</span><span class="label">주문 상세 내역</span></a>
-    </nav>
+   </nav>
 
     <div class="group">리뷰/관심</div>
     <nav>

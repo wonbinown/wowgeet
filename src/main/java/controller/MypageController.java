@@ -55,27 +55,62 @@ public class MypageController {
     public String mypageHomeSlash(){
         return "redirect:/bookstore/mypage";
     }
+    @Controller
+    @RequestMapping("/bookstore/mypage")
+    public class MyPageController {
 
-    /** 내 정보 수정 폼 */
-    @GetMapping("/edit")
-    public String editForm(Model model, Principal principal){
-        Long userId = currentUserId(principal);
-        User member = userService.getProfile(userId);
-        model.addAttribute("member", member);
-        model.addAttribute("pageContent", "/WEB-INF/views/mypage/edit.jsp");
-        return "mypage/mypage";
+        @GetMapping("/edit")
+        public String editForm(Model model, Principal principal) {
+            Long userId = currentUserId(principal);
+            User member = userService.getProfile(userId);
+            model.addAttribute("member", member);
+            model.addAttribute("pageContent", "/WEB-INF/views/mypage/edit.jsp");
+            return "mypage/mypage";
+        }
+
+        @PostMapping("/edit")
+        public String edit(
+            @RequestParam("name")   String name,
+            @RequestParam("email")  String email,
+            @RequestParam(value = "hp", required = false) String hp,
+            @RequestParam("gender") String gender,
+            @RequestParam("age")    Integer age,
+            Principal principal,
+            Model model
+        ) {
+            Long userId = currentUserId(principal);
+
+            if (age == null || age < 0 || age > 120) {
+                model.addAttribute("errorMsg", "나이는 0~120 사이여야 합니다.");
+
+                User temp = new User();
+                temp.setName(name);
+                temp.setEmail(email);
+                temp.setHp(hp);
+                temp.setGender(gender);
+                temp.setAge(age);
+
+                model.addAttribute("member", temp);
+                model.addAttribute("pageContent", "/WEB-INF/views/mypage/edit.jsp");
+                return "mypage/mypage";
+            }
+
+            User u = userService.findByUserId(userId);
+            u.setName(name);
+            u.setEmail(email);
+            u.setHp(hp);
+            u.setGender(gender);
+            u.setAge(age);
+
+            userService.updateProfile(u);
+
+            return "redirect:/bookstore/mypage";
+        }
     }
 
-    /** 내 정보 수정 처리 */
-    @PostMapping("/edit")
-    public String editSubmit(@RequestParam String name,
-                             @RequestParam String email,
-                             @RequestParam(required=false) String hp,
-                             Principal principal){
-        Long userId = currentUserId(principal);
-        userService.updateProfile(userId, name, email, hp);
-        return "redirect:/bookstore/mypage";
-    }
+
+
+
 
     /** 비밀번호 변경 폼 */
     @GetMapping("/password")

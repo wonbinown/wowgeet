@@ -25,13 +25,15 @@ public class UserService {
     }
 
     /** 프로필 수정 (name/email/hp) */
-    public void updateProfile(Long userId, String name, String email, String hp){
+    public void updateProfile(Long userId, String name, String email, String hp,String gender,int age){
         User u = new User();
         u.setUserId(userId);
         u.setName(name);
         u.setEmail(email);
         u.setHp(hp);
-        userMapper.updateUser(u);
+        u.setGender(gender);
+        u.setAge(age);
+        userMapper.updateProfile(u);
     }
 
     /** 비밀번호 변경 (기존 비번 확인) */
@@ -42,5 +44,21 @@ public class UserService {
         }
         String encoded = passwordEncoder.encode(nextRaw);
         userMapper.updatePassword(userId, encoded);
+    }
+    
+    public User findByLoginId(String loginId) {
+        return userMapper.findByLoginId(loginId);
+    }
+    
+    
+    public Long findUserIdByLoginId(String loginId) {
+        return userMapper.findUserIdByLoginId(loginId);
+    }
+    public User findByUserId(Long userId) {
+        return userMapper.findByUserId(userId);
+    }
+
+    public void updateProfile(User user) {
+        userMapper.updateProfile(user);
     }
 }

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="mapper.ReviewMapper">
+
+  <!-- CRUD -->
+  <insert id="insertReview" parameterType="model.Review">
+    INSERT INTO reviews (review_id, user_id, book_id, rating, content, created_at)
+    VALUES (seq_reviews.NEXTVAL, #{userId}, #{bookId}, #{rating}, #{content}, SYSDATE)
+  </insert>
+
+  <update id="updateReview" parameterType="model.Review">
+    UPDATE reviews
+       SET rating = #{rating},
+           content = #{content},
+           updated_at = SYSDATE
+     WHERE review_id = #{reviewId}
+       AND user_id   = #{userId}
+  </update>
+
+  <delete id="deleteReview" parameterType="long">
+    DELETE FROM reviews WHERE review_id = #{reviewId}
+  </delete>
+
+<select id="findReviewsByBookId" parameterType="long" resultMap="ReviewWithVotesMap">
+  SELECT r.review_id,
+         r.user_id,
+         u.login_id AS loginId,   <!-- ✅ loginId 표시 -->
+         r.book_id,
+         r.rating,
+         r.content,
+         r.created_at,
+         r.updated_at,
+         NVL(SUM(CASE WHEN v.vote_type = 'LIKE' THEN 1 ELSE 0 END), 0) AS like_count,
+         NVL(SUM(CASE WHEN v.vote_type = 'DISLIKE' THEN 1 ELSE 0 END), 0) AS dislike_count
+    FROM reviews r
+    JOIN users u ON r.user_id = u.user_id
+LEFT JOIN review_votes v ON r.review_id = v.review_id
+   WHERE r.book_id = #{bookId}
+GROUP BY r.review_id, r.user_id, u.login_id,
+         r.book_id, r.rating, r.content, r.created_at, r.updated_at
+ORDER BY r.created_at DESC
+</select>
+
+<select id="findReviewsByUserId" parameterType="long" resultMap="ReviewWithVotesMap">
+  SELECT r.review_id,
+         r.user_id,
+         u.login_id AS loginId,   <!-- ✅ loginId 표시 -->
+         r.book_id,
+         r.rating,
+         r.content,
+         r.created_at,
+         r.updated_at,
+         NVL(SUM(CASE WHEN v.vote_type = 'LIKE' THEN 1 ELSE 0 END), 0) AS like_count,
+         NVL(SUM(CASE WHEN v.vote_type = 'DISLIKE' THEN 1 ELSE 0 END), 0) AS dislike_count
+    FROM reviews r
+    JOIN users u ON r.user_id = u.user_id
+LEFT JOIN review_votes v ON r.review_id = v.review_id
+   WHERE r.user_id = #{userId}
+GROUP BY r.review_id, r.user_id, u.login_id,
+         r.book_id, r.rating, r.content, r.created_at, r.updated_at
+ORDER BY r.created_at DESC
+</select>
+
+
+  <!-- ✅ 여기 ‘하나만’ 존재해야 함 -->
+  <select id="countUserReview" parameterType="map" resultType="int">
+    SELECT COUNT(*)
+      FROM reviews
+     WHERE user_id = #{userId}
+       AND book_id = #{bookId}
+  </select>
+
+  <!-- 배송완료 구매 여부 -->
+<select id="hasDeliveredPurchase" parameterType="java.util.Map" resultType="int">
+  SELECT COUNT(*)
+  FROM orders o
+  JOIN order_items oi ON o.order_id = oi.order_id
+  WHERE o.user_id = #{userId}
+    AND oi.book_id = #{bookId}
+    AND o.status = 'DELIVERED'
+</select>
+
+
+
+  <!-- 요약/분포 -->
+<select id="getReviewSummary" parameterType="long" resultType="model.ReviewSummary">
+    SELECT NVL(ROUND(AVG(r.rating),1),0) AS avgRating,
+           COUNT(*) AS totalReviews
+      FROM reviews r
+     WHERE r.book_id = #{bookId}
+</select>
+
+  <select id="getRatingDistribution" parameterType="long" resultType="map">
+    SELECT rating, COUNT(*) AS count
+      FROM reviews
+     WHERE book_id = #{bookId}
+  GROUP BY rating
+  </select>
+
+<resultMap id="ReviewWithVotesMap" type="model.Review">
+  <id     property="reviewId"     column="review_id"/>
+  <result property="userId"       column="user_id"/>
+  <result property="loginId"      column="loginId"/>  <!-- ✅ 매핑 -->
+  <result property="bookId"       column="book_id"/>
+  <result property="rating"       column="rating"/>
+  <result property="content"      column="content"/>
+  <result property="createdAt"    column="created_at"/>
+  <result property="updatedAt"    column="updated_at"/>
+  <result property="likeCount"    column="like_count"/>
+  <result property="dislikeCount" column="dislike_count"/>
+</resultMap>
+</mapper>

@@ -1,6 +1,10 @@
 package controller;
 
+import java.security.Principal;
 import java.util.List;
+import java.util.Map;
+
+import javax.servlet.http.HttpSession;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -13,13 +17,23 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import dto.PageCriteria;
 import dto.PageResult;
 import model.Book;
+import model.Review;
+import model.ReviewSummary;
+import model.User;
 import service.BookService;
+import service.ReviewService;
+import service.UserService;
 
 @Controller
 public class BookController {
 
     @Autowired
     private BookService bookservice;
+    @Autowired
+    private ReviewService reviewService;
+    
+    @Autowired
+    private UserService userservice;
 
     /**
      * 목록 페이지
@@ -76,17 +90,53 @@ public class BookController {
         return "redirect:/bookstore/books";
     }
 
-    /** 상세보기 페이지 */
     @GetMapping("/bookstore/book/{bookId}")
-    public String bookDetail(@PathVariable("bookId") Long bookId, Model model) {
+    public String bookDetail(@PathVariable Long bookId,
+                             Model model,
+                             HttpSession session,
+                             Principal principal) {
+
         Book book = bookservice.getOne(bookId);
-        if (book == null) {
-            return "error/404";
-        }
+        if (book == null) return "error/404";
         model.addAttribute("book", book);
+        ReviewSummary summary = reviewService.getReviewSummary(bookId);
+        // 리뷰 데이터
+        model.addAttribute("reviews", reviewService.getReviewsByBookId(bookId));
+        model.addAttribute("reviewSummary", summary);
+        model.addAttribute("ratingDistribution", reviewService.getRatingDistribution(bookId));
+
+        boolean hasReviewed = false;
+        boolean canWriteReview = false;
+
+        // ✅ 1순위: 세션의 loginUser
+        User loginUser = (User) session.getAttribute("loginUser");
+        Long userId = null;
+        if (loginUser != null) {
+            userId = loginUser.getUserId();
+        } 
+        // ✅ 2순위: 스프링 시큐리티 Principal로부터 loginId → user_id 조회
+        else if (principal != null) {
+            String loginId = principal.getName();
+            userId = userservice.findUserIdByLoginId(loginId);
+        }
+
+        if (userId != null) {
+            hasReviewed = reviewService.hasUserReviewed(bookId, userId);
+            canWriteReview = reviewService.canWriteReview(bookId, userId);
+            // (선택) 임시 디버그
+            System.out.println("[bookDetail] userId="+userId+", bookId="+bookId+
+                               " -> hasReviewed="+hasReviewed+", canWriteReview="+canWriteReview);
+        }
+
+        model.addAttribute("hasReviewed", hasReviewed);
+        model.addAttribute("canWriteReview", canWriteReview);
         return "bookstore/bookDetail";
     }
 
+
+
+
+    
     @GetMapping("/bookstore/cart")
     public String cartPage() {
         return "bookstore/cart";
